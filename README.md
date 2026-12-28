@@ -43,6 +43,11 @@ Las copias y capturas de fuentes externas (guía de 1941, listín de 1959, revis
 de 1954, Gaceta Oficial de 1963 y expediente de la UNESCO) también están ahí. Su
 procedencia se detalla en `INVESTIGACION_CONTEXTO.md`.
 
+Las páginas de empresa, historia y documentos tienen un índice fijo
+(`.section-nav`). Al añadir un año a la cronología o una sección, hay que darle un
+`id` y sumar su enlace al índice. El visor de documentos sale de los enlaces
+`a.document-card__image`; sin JavaScript abren el archivo directamente.
+
 La letra de cambio se muestra en `assets/documentos/letra-de-cambio-reconstruida-ia.png`,
 una reconstrucción con IA generada a partir del escaneo para hacer visibles más
 detalles. El margen exterior es transparente. Puede diferir del documento en trazos pequeños o letras ambiguas. La

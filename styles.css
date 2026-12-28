@@ -2585,6 +2585,249 @@ h3 {
 }
 
 
+/* ==========================================================================
+   Navegación dentro de la página
+   ========================================================================== */
+
+.section-nav {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid var(--line-dark);
+  background: rgba(248, 245, 238, 0.97);
+}
+
+.section-nav__list {
+  position: relative;
+  display: flex;
+  gap: clamp(18px, 2.4vw, 34px);
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.section-nav__list::-webkit-scrollbar {
+  display: none;
+}
+
+.section-nav__list a {
+  display: block;
+  padding: 14px 0 11px;
+  border-bottom: 3px solid transparent;
+  color: var(--graphite);
+  font-family: var(--sans);
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 200ms ease, border-color 200ms ease;
+}
+
+.section-nav__list a:hover {
+  color: var(--ink);
+}
+
+.section-nav__list a[aria-current] {
+  border-bottom-color: var(--sepia);
+  color: var(--ink);
+}
+
+.section-nav__list a:focus-visible {
+  outline-offset: -3px;
+}
+
+html:has(.section-nav) {
+  scroll-padding-top: 60px;
+}
+
+main h2[id] {
+  scroll-margin-top: 64px;
+}
+
+@media (min-width: 981px) {
+  .section-nav {
+    top: 97px;
+  }
+
+  html:has(.section-nav) {
+    scroll-padding-top: 156px;
+  }
+}
+
+.primary-nav a[aria-current="true"]::after {
+  transform: scaleX(1);
+}
+
+.site-footer nav a[aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.home-hero__copy .button + .text-link,
+.company-next .button + .text-link {
+  margin: 12px 0 0 24px;
+  min-height: 48px;
+}
+
+.home-index h3 a {
+  text-decoration: none;
+}
+
+.home-index h3 a::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+}
+
+.home-index h3 a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+
+.document-card__image[href] {
+  cursor: zoom-in;
+}
+
+.document-card__image[href]:focus-visible {
+  outline-offset: -4px;
+}
+
+.document-card__body .text-link + .text-link {
+  margin-top: 0;
+  padding-top: 14px;
+}
+
+.to-top {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 35;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line-dark);
+  background: var(--paper-light);
+  color: var(--ink);
+  font: 700 1.2rem/1 var(--sans);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 250ms ease, visibility 250ms ease, background-color 200ms ease, color 200ms ease;
+}
+
+.to-top.is-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.to-top:hover {
+  background: var(--ink);
+  color: var(--paper-light);
+}
+
+.company-supply h2 + p,
+.company-plant h2 + p {
+  margin-top: 28px;
+}
+
+@media (max-width: 980px) {
+  .site-footer {
+    padding-bottom: 92px;
+  }
+}
+
+.viewer {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--paper-light);
+  color: var(--ink);
+}
+
+.viewer[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.viewer__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 16px;
+  border-block: 1px solid var(--line);
+}
+
+.viewer__title {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.viewer__button {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line-dark);
+  background: transparent;
+  color: var(--ink);
+  font: 700 1.3rem/1 var(--sans);
+  cursor: pointer;
+}
+
+.viewer__button:hover {
+  background: var(--ink);
+  color: var(--paper-light);
+}
+
+.viewer__stage {
+  overflow: auto;
+  background: var(--paper-deep);
+}
+
+.viewer__stage img {
+  height: 100%;
+  padding: 16px;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+
+.viewer__stage.is-zoomed img {
+  width: max(100%, 1500px);
+  max-width: none;
+  height: auto;
+  cursor: zoom-out;
+}
+
+html:has(.viewer[open]) {
+  overflow: hidden;
+}
+
+@media (max-width: 480px) {
+  .home-hero__copy .button + .text-link,
+  .company-next .button + .text-link {
+    display: flex;
+    justify-content: flex-start;
+    margin-left: 0;
+  }
+}
+
+@media print {
+  .section-nav,
+  .to-top {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

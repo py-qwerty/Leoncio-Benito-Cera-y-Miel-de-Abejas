@@ -3,7 +3,8 @@
  *
  * 1. Estado de la cabecera al hacer scroll.
  * 2. Aparición suave de los bloques al entrar en pantalla.
- * 3. La abeja del logotipo: sale del logo y va posándose en distintos
+ * 3. Índice de sección, visor de documentos y botón para volver arriba.
+ * 4. La abeja del logotipo: sale del logo y va posándose en distintos
  *    puntos de la página (titulares, fotografías, botones, finales de
  *    párrafo) a medida que se baja. Si se vuelve arriba, regresa al logo.
  */
@@ -62,6 +63,129 @@
       el.classList.add("reveal");
       observer.observe(el);
     });
+  }
+
+  /* ---------- Índice de sección ---------- */
+  const sectionNav = document.querySelector(".section-nav");
+  if (sectionNav) {
+    const list = sectionNav.querySelector(".section-nav__list");
+    const links = [...list.querySelectorAll("a")];
+    const targets = links.map((a) => document.getElementById(a.hash.slice(1)));
+    let current = null;
+    let queued = false;
+    const updateSection = () => {
+      queued = false;
+      const line = sectionNav.getBoundingClientRect().bottom + window.innerHeight * 0.25;
+      let index = -1;
+      targets.forEach((el, i) => {
+        if (el && el.getBoundingClientRect().top <= line) index = i;
+      });
+      const atEnd = window.scrollY + window.innerHeight >= root.scrollHeight - 2;
+      if (atEnd) index = links.length - 1;
+      const link = links[index] || null;
+      if (link === current) return;
+      if (current) current.removeAttribute("aria-current");
+      current = link;
+      if (!link) return;
+      link.setAttribute("aria-current", "location");
+      list.scrollTo({
+        left: link.offsetLeft - (list.clientWidth - link.offsetWidth) / 2,
+        behavior: reducedMotion ? "auto" : "smooth",
+      });
+    };
+    const queueSection = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(updateSection);
+    };
+    window.addEventListener("scroll", queueSection, { passive: true });
+    window.addEventListener("resize", queueSection);
+    updateSection();
+  }
+
+  /* ---------- Volver arriba ---------- */
+  const toTop = document.createElement("button");
+  toTop.type = "button";
+  toTop.className = "to-top";
+  toTop.setAttribute("aria-label", "Volver arriba");
+  toTop.innerHTML = '<span aria-hidden="true">↑</span>';
+  toTop.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+    const brand = document.querySelector(".brand");
+    if (brand) brand.focus({ preventScroll: true });
+  });
+  document.body.append(toTop);
+  // Solo aparece al subir o al llegar al final, para no tapar la lectura.
+  let lastY = window.scrollY;
+  const updateToTop = () => {
+    const y = window.scrollY;
+    const atEnd = y + window.innerHeight >= root.scrollHeight - 40;
+    if (y < window.innerHeight * 1.5) toTop.classList.remove("is-visible");
+    else if (atEnd || y < lastY - 4) toTop.classList.add("is-visible");
+    else if (y > lastY + 4) toTop.classList.remove("is-visible");
+    lastY = y;
+  };
+  updateToTop();
+  window.addEventListener("scroll", updateToTop, { passive: true });
+
+  /* ---------- Visor de documentos ----------
+   * Sin JavaScript, la imagen de cada ficha es un enlace normal al archivo.
+   */
+  const cards = [...document.querySelectorAll("a.document-card__image")];
+  if (cards.length && "HTMLDialogElement" in window) {
+    const viewer = document.createElement("dialog");
+    viewer.className = "viewer";
+    viewer.setAttribute("aria-labelledby", "viewer-title");
+    viewer.innerHTML = `
+      <div class="viewer__bar">
+        <p class="viewer__title" id="viewer-title" aria-live="polite"></p>
+        <button type="button" class="viewer__button" data-action="close" aria-label="Cerrar">×</button>
+      </div>
+      <div class="viewer__stage" tabindex="0"><img alt="" /></div>
+      <div class="viewer__bar">
+        <button type="button" class="viewer__button" data-action="prev" aria-label="Documento anterior">←</button>
+        <a class="text-link" target="_blank" rel="noopener noreferrer">Abrir archivo <span aria-hidden="true">↗</span></a>
+        <button type="button" class="viewer__button" data-action="next" aria-label="Documento siguiente">→</button>
+      </div>`;
+    document.body.append(viewer);
+    const image = viewer.querySelector("img");
+    const stage = viewer.querySelector(".viewer__stage");
+    const title = viewer.querySelector(".viewer__title");
+    const file = viewer.querySelector("a");
+    let index = 0;
+    const show = (i) => {
+      index = (i + cards.length) % cards.length;
+      const card = cards[index].closest(".document-card");
+      image.src = cards[index].href;
+      image.alt = cards[index].querySelector("img").alt;
+      title.textContent = `${index + 1} de ${cards.length} · ${card.querySelector("h3").textContent}`;
+      const pdf = card.querySelector('.text-link[href$=".pdf"]');
+      file.href = pdf ? pdf.href : cards[index].href;
+      stage.classList.remove("is-zoomed");
+      stage.scrollTo(0, 0);
+    };
+    cards.forEach((link, i) => {
+      link.addEventListener("click", (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        show(i);
+        viewer.showModal();
+      });
+    });
+    image.addEventListener("click", () => stage.classList.toggle("is-zoomed"));
+    viewer.addEventListener("click", (e) => {
+      const button = e.target.closest("[data-action]");
+      if (e.target === viewer || e.target === stage) viewer.close();
+      if (!button) return;
+      if (button.dataset.action === "close") viewer.close();
+      else show(index + (button.dataset.action === "next" ? 1 : -1));
+    });
+    viewer.addEventListener("keydown", (e) => {
+      if (stage.classList.contains("is-zoomed")) return;
+      if (e.key === "ArrowRight") show(index + 1);
+      if (e.key === "ArrowLeft") show(index - 1);
+    });
+    viewer.addEventListener("close", () => cards[index].focus());
   }
 
   /* ---------- La abeja ----------
@@ -216,9 +340,12 @@
 
   /* ---------- Posaderos ---------- */
   let headerSticky = false;
-  const headerBottom = perFrame(() =>
-    header && headerSticky ? Math.max(0, header.getBoundingClientRect().bottom) : 0
-  );
+  const headerBottom = perFrame(() => {
+    const bottom = header && headerSticky ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+    if (!sectionNav) return bottom;
+    const nav = sectionNav.getBoundingClientRect();
+    return nav.top <= bottom + 1 ? Math.max(bottom, nav.bottom) : bottom;
+  });
 
   const textEnd = (el) => {
     const range = document.createRange();
