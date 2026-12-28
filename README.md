@@ -39,6 +39,10 @@ carpetas documentales originales situadas junto a este repositorio; se conservan
 con nombres breves para su uso en la web. Las fechas y resúmenes de la cronología
 se basan en las transcripciones de esas carpetas.
 
+Las copias y capturas de fuentes externas (guía de 1941, listín de 1959, revista
+de 1954, Gaceta Oficial de 1963 y expediente de la UNESCO) también están ahí. Su
+procedencia se detalla en `INVESTIGACION_CONTEXTO.md`.
+
 La letra de cambio se muestra en `assets/documentos/letra-de-cambio-reconstruida-ia.png`,
 una reconstrucción con IA generada a partir del escaneo para hacer visibles más
 detalles. El margen exterior es transparente. Puede diferir del documento en trazos pequeños o letras ambiguas. La

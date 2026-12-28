@@ -84,3 +84,14 @@ Búsqueda en Google Libros, listines telefónicos y buscadores generales. Result
 - **Llanes, Benito y Compañía.** El *Meier's Adreßbuch der Exporteure und Importeure* la recoge en Enrique José 40. Google fecha el volumen en 1925, pero la sociedad se constituyó en 1927, así que la edición debe de ser posterior.
 
 Sin resultados en estas fuentes: premios de Sevilla 1929, participación en Bruselas 1935 y 1958, Banco Gelats, Deutsch-Südamerikanische Bank, y Arthur Hirsch & C° o Adolf Determann en relación con la miel o la cera. Se mantiene la atribución a la memoria familiar. La búsqueda no fue exhaustiva: Google limitó las consultas y HathiTrust e Internet Archive no respondieron a la búsqueda automática.
+
+### Copias de las fuentes externas (28 de diciembre de 2026)
+
+Guardadas en `assets/documentos/` y publicadas en `documentos/index.html`:
+
+- `guia-economica-caribe-1941.jpg` y `revista-propiedad-urbana-1954.jpg`: capturas de Google Libros, que solo muestra fragmentos. Se han unido varios recortes de pantalla; el resaltado amarillo es del buscador. En la revista de 1954 (números 239-262) no se ve a qué corresponde la relación de nombres.
+- `directorio-telefonico-1959.pdf`: cubierta y página 31 de Camagüey. Los archivos `-detalle.jpg` son recortes para las miniaturas.
+- `gaceta-oficial-1963.pdf`: páginas 4934 a 4936 de la Gaceta Oficial del 16 de mayo de 1963. No mencionan a la firma.
+- `unesco-camaguey-calle-san-ramon.pdf`: página 9 del PDF del expediente de candidatura.
+
+Sin copia: el listín de 1949, cuyo archivo devuelve «acceso denegado» en esta fecha, y las publicaciones de Nueva York de 1922, 1928 y 1929, porque Google bloqueó la consulta. Las dos se mantienen como enlace.
