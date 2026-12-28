@@ -4,9 +4,8 @@
  * 1. Estado de la cabecera al hacer scroll.
  * 2. Aparición suave de los bloques al entrar en pantalla.
  * 3. Índice de sección, visor de documentos y botón para volver arriba.
- * 4. La abeja del logotipo: sale del logo y va posándose en distintos
- *    puntos de la página (titulares, fotografías, botones, finales de
- *    párrafo) a medida que se baja. Si se vuelve arriba, regresa al logo.
+ * 4. La abeja del logotipo: como mucho una vez cada diez minutos sale del
+ *    logo, se posa un momento en la página y vuelve a su sitio.
  */
 (() => {
   const root = document.documentElement;
@@ -189,11 +188,14 @@
   }
 
   /* ---------- La abeja ----------
-   * Con «reducir movimiento» activado la abeja sigue presente, pero vuela
-   * más despacio, sin trayectorias sinuosas y solo cambia de sitio al
-   * hacer scroll.
+   * Vive en el logotipo. Como mucho una vez cada diez minutos sale, se posa
+   * en un solo sitio y vuelve. Si el visitante se desplaza o la molesta
+   * mientras está fuera, regresa enseguida. Con «reducir movimiento»
+   * activado vuela más despacio y sin trayectorias sinuosas.
    */
   const calm = reducedMotion;
+  const OUTING_EVERY = 10 * 60 * 1000;
+  const OUTING_KEY = "abeja-ultima-salida";
   const logo = document.querySelector(".brand img");
   if (!logo || !document.querySelector("main")) return;
 
@@ -413,14 +415,6 @@
   };
 
   const perchPoint = (perch) => {
-    if (perch.transient) {
-      // Punto de espera ligado a la pantalla mientras no hay dónde posarse.
-      const hb = headerBottom();
-      return {
-        x: window.innerWidth * (0.5 + 0.28 * noise(time * 0.3, st.seed)),
-        y: hb + (window.innerHeight - hb) * (0.5 + 0.22 * noise(time * 0.27, st.seed + 7)),
-      };
-    }
     if (perch.home) {
       const g = logoGeometry();
       return { x: g.x, y: g.y };
@@ -450,7 +444,7 @@
     perch: { home: true, heading: 0 },
     recent: [],
     modeTime: 0,
-    restFor: rand(1.8, 2.6),
+    restFor: 5,
     landScrollY: window.scrollY,
     approachTime: 0,
     flap: 0,
@@ -481,11 +475,6 @@
     const S = st.S;
     const vh = window.innerHeight;
     const hb = headerBottom();
-    const g = logoGeometry();
-    // Arriba del todo, la abeja prefiere volver al logotipo.
-    if (window.scrollY < 40 && g.visible && !st.perch.home && Math.random() < 0.5) {
-      return { home: true, heading: 0 };
-    }
     let best = null;
     let bestScore = -Infinity;
     const avail = vh - hb;
@@ -514,7 +503,25 @@
     return best;
   };
 
-  const retarget = () => choosePerch() || { transient: true, home: false, heading: 0 };
+  // La última salida se recuerda entre páginas y pestañas.
+  let lastOuting = 0;
+  const outingAllowed = () => {
+    try {
+      lastOuting = Math.max(lastOuting, Number(localStorage.getItem(OUTING_KEY)) || 0);
+    } catch (e) {
+      // Sin almacenamiento disponible, cuenta solo dentro de esta página.
+    }
+    const elapsed = Date.now() - lastOuting;
+    return elapsed >= OUTING_EVERY || elapsed < 0;
+  };
+  const noteOuting = () => {
+    lastOuting = Date.now();
+    try {
+      localStorage.setItem(OUTING_KEY, String(lastOuting));
+    } catch (e) {
+      // Igual que arriba.
+    }
+  };
 
   const takeOff = (perch) => {
     if (st.mode === "perched") {
@@ -535,13 +542,15 @@
     st.approachTime = 0;
   };
 
+  const goHome = () => takeOff({ home: true, heading: 0 });
+
   const land = () => {
     st.mode = "perched";
     st.modeTime = 0;
     st.vx = 0;
     st.vy = 0;
     st.landScrollY = window.scrollY;
-    st.restFor = st.perch.home ? rand(6, 12) : rand(5, 11);
+    st.restFor = st.perch.home ? 5 : rand(4, 6);
     st.turnTarget = st.heading;
   };
 
@@ -577,7 +586,7 @@
       if (Math.hypot(e.clientX - st.x, e.clientY - st.y) < st.S * 1.4) {
         st.mouse.vx = (st.x - e.clientX) * 20;
         st.mouse.vy = (st.y - e.clientY) * 20;
-        if (st.mode === "perched") takeOff(retarget());
+        if (st.mode === "perched" && !st.perch.home) goHome();
       }
     },
     { passive: true }
@@ -618,39 +627,42 @@
         st.heading += wrapAngle(0 - st.heading) * (1 - Math.exp(-dt * 6));
       }
 
-      const moved = Math.abs(window.scrollY - st.landScrollY);
-      const lostPerch = !st.perch.home && !inBand(target, S, false);
-      const homeGone = st.perch.home && !logoGeometry().visible && st.modeTime > 0.4;
-      const scrolledAway = moved > window.innerHeight * 0.4 && st.modeTime > 0.5;
-      const disturbed = mouseDist < S * 1.1 && Math.hypot(m.vx, m.vy) > 60;
-      const rested = !calm && st.modeTime > st.restFor && st.scrollIdle > 1.2;
-
-      if (lostPerch || homeGone || scrolledAway || disturbed) {
-        takeOff(retarget());
-      } else if (rested) {
-        // Tras un rato quieta, salta a otro sitio cercano si lo hay.
-        const next = choosePerch();
-        if (next) takeOff(next);
-        else st.restFor += 2;
+      const rested = st.modeTime > st.restFor;
+      if (st.perch.home) {
+        if (rested && st.scrollIdle > 1.2 && logoGeometry().visible) {
+          st.modeTime = 0; // si no puede salir, vuelve a mirarlo en unos segundos
+          const next = outingAllowed() && choosePerch();
+          if (next) {
+            noteOuting();
+            takeOff(next);
+          }
+        }
+      } else {
+        const moved = Math.abs(window.scrollY - st.landScrollY);
+        const lostPerch = !inBand(target, S, false);
+        const scrolledAway = moved > window.innerHeight * 0.4;
+        const disturbed = mouseDist < S * 1.1 && Math.hypot(m.vx, m.vy) > 60;
+        if (rested || lostPerch || scrolledAway || disturbed) goHome();
       }
     } else {
       // --- Vuelo ---
       const tx = target.x;
       const ty = target.y;
-      if (st.perch.transient) {
-        if (st.modeTime > 0.8 && Math.random() < dt * 2) {
-          const next = choosePerch();
-          if (next) takeOff(next);
-        }
-      } else if (!st.perch.home && !inBand(target, S, false) && st.modeTime > 0.3) {
-        takeOff(retarget());
+      if (!st.perch.home && !inBand(target, S, false) && st.modeTime > 0.3) {
+        goHome();
+      } else if (st.perch.home && !logoGeometry().visible && (st.y < -S || st.modeTime > 6)) {
+        // El logotipo ha quedado fuera de la pantalla: al salir por arriba, llega.
+        st.x = tx;
+        st.y = ty;
+        land();
+        return;
       }
 
       const dx = tx - st.x;
       const dy = ty - st.y;
       const dist = Math.hypot(dx, dy);
       const speed = Math.hypot(st.vx, st.vy);
-      const approaching = dist < S * 1.8 && !st.perch.transient;
+      const approaching = dist < S * 1.8;
 
       // Antes de posarse, revolotea un instante alrededor del punto.
       let hx = 0;
@@ -926,20 +938,12 @@
     st.z = 0;
     st.fold = 1;
     const g = logoGeometry();
-    st.x = g.visible ? g.x : window.innerWidth * 0.5;
-    st.y = g.visible ? g.y : -st.S;
-    st.scale = g.visible ? homeScale() : 1;
+    st.x = g.x;
+    st.y = g.y;
+    st.scale = homeScale();
     if (!Number.isFinite(st.scale)) st.scale = 1;
-    if (g.visible) {
-      st.mode = "flying";
-      st.perch = { home: true, heading: 0 };
-      land();
-    } else {
-      st.z = 1;
-      st.fold = 0;
-      st.mode = "flying";
-      st.perch = retarget();
-    }
+    st.perch = { home: true, heading: 0 };
+    land();
   };
 
   const loop = (now) => {
@@ -969,17 +973,6 @@
     st.x = g.x;
     st.y = g.y;
     st.scale = homeScale();
-    // Si la página se abre lejos del logo, entra volando desde arriba.
-    if (!g.visible) {
-      st.x = window.innerWidth * 0.5;
-      st.y = -st.S;
-      st.z = 1;
-      st.fold = 0;
-      st.scale = 1;
-      st.mode = "flying";
-      st.perch = retarget();
-      logo.classList.add("is-bee-away");
-    }
     bee.classList.add("is-ready");
     schedule();
   };

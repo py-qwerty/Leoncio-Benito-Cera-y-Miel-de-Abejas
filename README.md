@@ -14,11 +14,14 @@ Desde la raíz del proyecto, ejecuta `python3 dev_server.py` y abre
 las páginas, la hoja de estilos o las imágenes.
 
 La interacción está en `site.js`, cargado en todas las páginas. Incluye la
-abeja animada: una recreación en SVG de la abeja del logotipo que sale del logo
-y se posa en titulares, fotografías, botones y finales de párrafo a medida que
-se hace scroll, y vuelve al logo al subir arriba del todo. Con la preferencia
-del sistema «Reducir movimiento» vuela más despacio y solo cambia de sitio al
-hacer scroll. Si el navegador no mantiene unos 42 fps, o el equipo es
+abeja animada: una recreación en SVG de la abeja del logotipo que, como mucho
+una vez cada diez minutos, sale del logo, se posa unos segundos en un punto de la
+página y vuelve. La hora de la última salida se guarda en el navegador
+(`localStorage`, clave `abeja-ultima-salida`), así que el límite vale también al
+cambiar de página; para verla salir otra vez, borra esa clave. El intervalo es
+`OUTING_EVERY`. Con la preferencia del sistema «Reducir movimiento» vuela
+más despacio y en línea casi recta.
+Si el navegador no mantiene unos 42 fps, o el equipo es
 muy modesto, `site.js` pasa a un modo ligero: quita efectos caros y, si
 hace falta, dibuja la abeja a 30 fps. Para ver su estado en la consola, añade `?beedebug` a la URL y
 consulta `window.__bee`.
