@@ -620,9 +620,63 @@
   // Sobre fondos oscuros la abeja se dibuja en claro, como un grabado invertido.
   const DARK = ".site-footer, .home-hero__media, .expo-gallery__main, .skip-link";
   let frame = 0;
+  // Sobre una foto no basta con saber el contenedor: una zona clara de la
+  // imagen dejaría la abeja clara invisible y solo se vería la sombra.
+  // Se mide el brillo medio de la foto justo debajo de la abeja.
+  const probe = document.createElement("canvas");
+  probe.width = probe.height = 1;
+  const probeCtx = probe.getContext("2d", { willReadFrequently: true });
+  const imageLuma = (img, px, py) => {
+    if (!probeCtx || !img.complete || !img.naturalWidth) return null;
+    const r = img.getBoundingClientRect();
+    const nw = img.naturalWidth;
+    const nh = img.naturalHeight;
+    const cs = getComputedStyle(img);
+    const fit = cs.objectFit;
+    const k =
+      fit === "cover" ? Math.max(r.width / nw, r.height / nh)
+      : fit === "contain" ? Math.min(r.width / nw, r.height / nh)
+      : fit === "fill" ? 0
+      : 1;
+    const pos = cs.objectPosition.split(" ").map((v) => parseFloat(v) / 100);
+    let kx = k;
+    let ky = k;
+    if (!k) {
+      kx = r.width / nw;
+      ky = r.height / nh;
+    }
+    const ox = (r.width - nw * kx) * (isNaN(pos[0]) ? 0.5 : pos[0]);
+    const oy = (r.height - nh * ky) * (isNaN(pos[1]) ? 0.5 : pos[1]);
+    const half = st.S * 0.35;
+    const sx = clamp((px - r.left - ox - half) / kx, 0, nw - 1);
+    const sy = clamp((py - r.top - oy - half) / ky, 0, nh - 1);
+    const sw = Math.max(1, Math.min((half * 2) / kx, nw - sx));
+    const sh = Math.max(1, Math.min((half * 2) / ky, nh - sy));
+    try {
+      probeCtx.clearRect(0, 0, 1, 1);
+      probeCtx.drawImage(img, sx, sy, sw, sh, 0, 0, 1, 1);
+      const [R, G, B, A] = probeCtx.getImageData(0, 0, 1, 1).data;
+      if (A < 128) return null;
+      return (0.2126 * R + 0.7152 * G + 0.0722 * B) / 255;
+    } catch (e) {
+      return null; // imagen de otro origen: se usa la regla del contenedor
+    }
+  };
+  if (window.__bee) window.__beeLuma = imageLuma;
   const updateTone = () => {
-    const hit = document.elementFromPoint(clamp(st.x, 0, window.innerWidth - 1), clamp(st.y, 0, window.innerHeight - 1));
-    bee.classList.toggle("is-on-dark", !!(hit && hit.closest(DARK)));
+    const px = clamp(st.x, 0, window.innerWidth - 1);
+    const py = clamp(st.y, 0, window.innerHeight - 1);
+    const hit = document.elementFromPoint(px, py);
+    let dark = !!(hit && hit.closest(DARK));
+    const img = hit && (hit.tagName === "IMG" ? hit : hit.closest("figure")?.querySelector("img"));
+    if (img) {
+      const r = img.getBoundingClientRect();
+      if (px >= r.left && px <= r.right && py >= r.top && py <= r.bottom) {
+        const luma = imageLuma(img, px, py);
+        if (luma !== null) dark = luma < 0.5;
+      }
+    }
+    bee.classList.toggle("is-on-dark", dark);
   };
 
   const render = (dt) => {
@@ -727,21 +781,59 @@
   /* ---------- Bucle ---------- */
   let last = 0;
   let pending = 0;
+  let rafId = 0;
+  const schedule = () => {
+    // Nunca dos bucles a la vez: compartirían marca de tiempo y dt sería 0.
+    cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  };
+
+  // Si algún valor deja de ser un número (NaN o infinito), la abeja vuelve
+  // a empezar en lugar de quedarse rota hasta recargar la página.
+  const healthy = () =>
+    [st.x, st.y, st.vx, st.vy, st.heading, st.angVel, st.z, st.scale, st.fold, st.flap].every(Number.isFinite);
+  const recover = () => {
+    st.vx = st.vy = st.angVel = 0;
+    st.heading = st.turnTarget = 0;
+    st.flap = 0;
+    st.z = 0;
+    st.fold = 1;
+    const g = logoGeometry();
+    st.x = g.visible ? g.x : window.innerWidth * 0.5;
+    st.y = g.visible ? g.y : -st.S;
+    st.scale = g.visible ? homeScale() : 1;
+    if (!Number.isFinite(st.scale)) st.scale = 1;
+    if (g.visible) {
+      st.mode = "flying";
+      st.perch = { home: true, heading: 0 };
+      land();
+    } else {
+      st.z = 1;
+      st.fold = 0;
+      st.mode = "flying";
+      st.perch = retarget();
+    }
+  };
+
   const loop = (now) => {
+    rafId = 0;
     if (!st.running) return;
     const raw = last ? (now - last) / 1000 : 1 / 60;
     last = now;
-    measure(raw);
-    pending += Math.min(raw, 1 / 24);
+    if (raw > 0) {
+      measure(raw);
+      pending += Math.min(raw, 1 / 24);
+    }
     // En el nivel 2 se simula y dibuja un fotograma de cada dos.
-    if (quality < 2 || pending >= 1 / 40) {
+    if (pending > 0 && (quality < 2 || pending >= 1 / 40)) {
       frameId++;
       const dt = Math.min(pending, 1 / 20);
       pending = 0;
       step(dt);
+      if (!healthy()) recover();
       render(dt);
     }
-    requestAnimationFrame(loop);
+    schedule();
   };
 
   const start = () => {
@@ -762,7 +854,7 @@
       logo.classList.add("is-bee-away");
     }
     bee.classList.add("is-ready");
-    requestAnimationFrame(loop);
+    schedule();
   };
 
   document.addEventListener("visibilitychange", () => {
@@ -771,7 +863,7 @@
     } else if (!st.running) {
       st.running = true;
       last = 0;
-      requestAnimationFrame(loop);
+      schedule();
     }
   });
 
